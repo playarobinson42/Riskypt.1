@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Risk Ladder – Storm Edition</title>
+
+<style>
+body{
+  margin:0;
+  font-family:system-ui,sans-serif;
+  background:radial-gradient(circle at top,#071422,#000814);
+  color:white;
+  text-align:center;
+}
+
+/* Header */
+h1{margin-top:20px;letter-spacing:3px;}
+#balanceBar,#rtpBar{margin:5px 0;font-size:18px;}
+#mode{font-weight:bold;margin-bottom:10px;}
+
+/* Ladder */
+#ladder{
+  display:flex;
+  flex-direction:column-reverse;
+  align-items:center;
+  gap:10px;
+  margin-bottom:20px;
+}
+.rung{
+  width:180px;
+  padding:12px;
+  border-radius:10px;
+  background:#0a1628;
+  border:2px solid #1e90ff;
+  font-weight:bold;
+  opacity:.35;
+  font-size:16px;
+  transition:0.25s;
+}
+.active{
+  background:#ff7a00;
+  opacity:1;
+  transform:scale(1.05);
+  box-shadow:0 0 20px #ff7a00;
+}
+.storm{
+  border-color:gold;
+  box-shadow:0 0 18px gold;
+  animation:flash 0.8s infinite alternate;
+}
+@keyframes flash{
+  from{box-shadow:0 0 18px gold;}
+  to{box-shadow:0 0 35px #ffd700;}
+}
+
+/* Roll Bar */
+#rollContainer{
+  width:80%;
+  height:20px;
+  background:#0a1628;
+  margin:10px auto;
+  border-radius:10px;
+  overflow:hidden;
+  border:2px solid #1e90ff;
+}
+#rollBar{
+  height:100%;
+  width:0%;
+  background:#ff7a00;
+  transition:width 0.05s linear;
+}
+#rollText{
+  margin-top:8px;
+  font-size:18px;
+  font-weight:bold;
+  min-height:24px;
+  color:#ffcc00;
+}
+
+/* Bottom Panel */
+#panel{
+  margin-bottom:30px;
+}
+input{
+  width:80px;
+  padding:6px;
+  background:#0a1628;
+  border:2px solid #1e90ff;
+  color:white;
+  text-align:center;
+  border-radius:6px;
+}
+button{
+  padding:10px 20px;
+  margin:6px;
+  border-radius:8px;
+  border:2px solid #1e90ff;
+  background:#ff7a00;
+  color:white;
+  font-weight:bold;
+  cursor:pointer;
+}
+</style>
+</head>
+<body>
+
+<h1>RISK LADDER – STORM EDITION</h1>
+<div id="balanceBar">Balance: $<span id="balance">1000</span></div>
+<div>RTP: <span id="rtp">0</span>%</div>
+<div id="mode"></div>
+
+<div id="ladder"></div>
+<div id="rollContainer"><div id="rollBar"></div></div>
+<div id="rollText"></div>
+
+<div id="panel">
+Bet $ <input type="number" id="bet" value="10"><br>
+<button onclick="climb()">Climb</button>
+<button onclick="cashOut()">Cash Out</button>
+</div>
+
+<script>
+let balance=1000;
+let totalBet=0,totalWin=0;
+
+let step=-1;
+let active=false;
+let multipliers=[],risks=[];
+let stormStep=-1,stormActive=false;
+
+const ladderEl=document.getElementById("ladder");
+const rollBar=document.getElementById("rollBar");
+const rollText=document.getElementById("rollText");
+const modeText=document.getElementById("mode");
+
+function generateLadder(){
+  ladderEl.innerHTML="";
+  multipliers=[];
+  risks=[];
+  step=-1;
+  active=true;
+  stormActive=false;
+  rollText.innerText="";
+
+  let goldRound=Math.random()<0.1;
+  modeText.innerText=goldRound?"⭐ GOLD ROUND":"Standard Round";
+
+  stormStep=Math.floor(Math.random()*7);
+
+  for(let i=0;i<7;i++){
+    let base=Math.random()*1.5+1.1;
+    let value=Math.pow(base,i+1);
+    if(goldRound) value*=(1.5 + Math.random()*1.5);
+    multipliers.push(parseFloat(value.toFixed(2)));
+    let risk=Math.min(97,10+Math.pow(i+1,1.8)*10+Math.random()*5);
+    risks.push(risk);
+
+    let div=document.createElement("div");
+    div.className="rung";
+    if(i===stormStep) div.classList.add("storm");
+    div.innerText="?";
+    ladderEl.appendChild(div);
+  }
+  highlight();
+}
+
+function updateBalance(){
+  document.getElementById("balance").innerText=balance.toFixed(2);
+  let rtp=(totalBet>0)?((totalWin/totalBet)*100).toFixed(2):0;
+  document.getElementById("rtp").innerText=rtp;
+}
+
+function highlight(){
+  document.querySelectorAll(".rung").forEach(r=>r.classList.remove("active"));
+  if(step>=0 && step<document.querySelectorAll(".rung").length){
+    document.querySelectorAll(".rung")[step].classList.add("active");
+  }
+}
+
+function animateRoll(final,callback){
+  let roll=0;
+  let interval=setInterval(()=>{
+    roll+=Math.random()*8+5;
+    if(roll>100) roll=100;
+    rollBar.style.width=roll+"%";
+    rollText.innerText="Rolling... "+roll.toFixed(1);
+    if(roll>=final){
+      clearInterval(interval);
+      rollBar.style.width=final+"%";
+      callback();
+    }
+  },25);
+}
+
+function climb(){
+  if(!active){generateLadder();return;}
+  let bet=parseFloat(document.getElementById("bet").value);
+  if(step===-1){
+    if(bet>balance){rollText.innerText="Not enough balance";return;}
+    balance-=bet; totalBet+=bet; updateBalance();
+  }
+
+  step++;
+  if(step>=multipliers.length) return;
+
+  let roll=Math.random()*100;
+
+  animateRoll(roll,()=>{
+    let threshold=risks[step];
+    rollText.innerText="Roll: "+roll.toFixed(1)+" | Crash if below: "+threshold.toFixed(1);
+
+    if(roll<threshold){
+      rollText.innerText+=" 💥 CRASH!";
+      active=false;
+      setTimeout(generateLadder,2500);
+      return;
+    }
+
+    revealStep();
+  });
+}
+
+function revealStep(){
+  let rung=document.querySelectorAll(".rung")[step];
+  if(step===stormStep){
+    stormActive=true;
+    crashMultiplierStorm(rung);
+  } else {
+    rung.innerText=multipliers[step].toFixed(2)+"x";
+    highlight();
+  }
+}
+
+function crashMultiplierStorm(rung){
+  let mult=1.0;
+  let crashPoint=1.5 + Math.random()*5; // Storm crash multiplier
+  let interval=setInterval(()=>{
+    mult += 0.1 + Math.random()*0.2;
+    if(mult>multipliers[step]*2) mult = multipliers[step]*2;
+    rung.innerText=mult.toFixed(2)+"x ⚡STORM!";
+    rollText.innerText="Storm multiplier: "+mult.toFixed(2)+"x | Crash at: "+crashPoint.toFixed(2)+"x";
+    if(mult>=crashPoint){
+      clearInterval(interval);
+      rollText.innerText+=" 💥 STORM CRASH!";
+      active=false;
+      setTimeout(generateLadder,2500);
+    }
+  },100);
+}
+
+function cashOut(){
+  if(!active || step<0) return;
+  let bet=parseFloat(document.getElementById("bet").value);
+  let payout=(stormActive)?parseFloat(document.querySelectorAll(".rung")[step].innerText)*bet : multipliers[step]*bet;
+  balance+=payout; totalWin+=payout;
+  updateBalance();
+  rollText.innerText="💰 Cashed Out: $"+payout.toFixed(2);
+  active=false;
+  setTimeout(generateLadder,2500);
+}
+
+/* ===== INIT ===== */
+generateLadder();
+updateBalance();
+</script>
+
+</body>
+</html>
